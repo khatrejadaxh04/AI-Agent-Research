@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Research Agent</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f4;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+
+    .container {
+      background: white;
+      border-radius: 8px;
+      padding: 32px;
+      width: 100%;
+      max-width: 640px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      margin-bottom: 6px;
+      color: #222;
+    }
+
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #777;
+      margin-bottom: 28px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: bold;
+      color: #444;
+      margin-bottom: 6px;
+    }
+
+    textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 0.92rem;
+      font-family: Arial, sans-serif;
+      height: 100px;
+      resize: vertical;
+      outline: none;
+      margin-bottom: 20px;
+    }
+
+    textarea:focus { border-color: #4a90e2; }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      background: #4a90e2;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    button:hover { background: #357abd; }
+    button:disabled { background: #a0c4f1; cursor: not-allowed; }
+
+    /* Error */
+    #error {
+      display: none;
+      margin-top: 16px;
+      background: #fff0f0;
+      border: 1px solid #ffcccc;
+      color: #c0392b;
+      padding: 12px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+    }
+
+    /* Result */
+    #result {
+      display: none;
+      margin-top: 28px;
+      border-top: 1px solid #eee;
+      padding-top: 20px;
+    }
+
+    #result h2 {
+      font-size: 1rem;
+      color: #333;
+      margin-bottom: 16px;
+    }
+
+    .field {
+      margin-bottom: 16px;
+    }
+
+    .field .field-label {
+      font-size: 0.78rem;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #888;
+      margin-bottom: 6px;
+    }
+
+    .field .field-value {
+      font-size: 0.92rem;
+      color: #333;
+      line-height: 1.6;
+      background: #f9f9f9;
+      border: 1px solid #eee;
+      border-radius: 6px;
+      padding: 12px;
+    }
+
+    /* Tags for sources and tools */
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .tag {
+      background: #eef4ff;
+      color: #4a90e2;
+      border: 1px solid #c5d9f5;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 0.82rem;
+    }
+
+    .tag.tool {
+      background: #f0faf0;
+      color: #2e7d32;
+      border-color: #b8ddb8;
+    }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid #fff;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <h1>🔍 AI Research Agent</h1>
+  <p class="subtitle">Ask anything — the agent searches the web and Wikipedia to give you a summary.</p>
+
+  <label for="query">Research Query</label>
+  <textarea id="query" placeholder="e.g. What is the current situation of renewable energy in India?"></textarea>
+
+  <button id="submitBtn" onclick="runResearch()">Research</button>
+
+  <!-- ERROR -->
+  <div id="error"></div>
+
+  <!-- RESULT -->
+  <div id="result">
+    <h2>📄 Research Result</h2>
+
+    <div class="field">
+      <div class="field-label">Topic</div>
+      <div class="field-value" id="resTopic">—</div>
+    </div>
+
+    <div class="field">
+      <div class="field-label">Summary</div>
+      <div class="field-value" id="resSummary">—</div>
+    </div>
+
+    <div class="field">
+      <div class="field-label">Sources</div>
+      <div class="field-value">
+        <div class="tags" id="resSources"></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-label">Tools Used</div>
+      <div class="field-value">
+        <div class="tags" id="resTools"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  async function runResearch() {
+    const query = document.getElementById("query").value.trim();
+
+    document.getElementById("result").style.display = "none";
+    document.getElementById("error").style.display  = "none";
+
+    if (!query) {
+      showError("Please enter a research query.");
+      return;
+    }
+
+    const btn = document.getElementById("submitBtn");
+    btn.disabled  = true;
+    btn.innerHTML = '<span class="spinner"></span>Researching...';
+
+    try {
+      const response = await fetch("http://127.0.0.1:8000/research", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || data.error) {
+        showError(data.error || data.details || "Something went wrong.");
+        return;
+      }
+
+      // Populate fields
+      document.getElementById("resTopic").textContent   = data.topic   || "—";
+      document.getElementById("resSummary").textContent = data.summary || "—";
+
+      // Sources as tags
+      const sourcesEl = document.getElementById("resSources");
+      sourcesEl.innerHTML = "";
+      (data.sources || []).forEach(s => {
+        const tag = document.createElement("span");
+        tag.className   = "tag";
+        tag.textContent = s;
+        sourcesEl.appendChild(tag);
+      });
+
+      // Tools as tags
+      const toolsEl = document.getElementById("resTools");
+      toolsEl.innerHTML = "";
+      (data.tools_used || []).forEach(t => {
+        const tag = document.createElement("span");
+        tag.className   = "tag tool";
+        tag.textContent = t;
+        toolsEl.appendChild(tag);
+      });
+
+      document.getElementById("result").style.display = "block";
+
+    } catch (err) {
+      showError("Could not connect to the server. Make sure the API is running on port 8000.");
+    } finally {
+      btn.disabled  = false;
+      btn.innerHTML = "Research";
+    }
+  }
+
+  function showError(msg) {
+    const el = document.getElementById("error");
+    el.textContent   = "⚠️ " + msg;
+    el.style.display = "block";
+  }
+</script>
+
+</body>
+</html>
